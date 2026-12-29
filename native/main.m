@@ -1,11 +1,12 @@
 //  牛马鼓励器 · 桌面小组件原生壳
-//  Objective-C + WebKit，无 Xcode 依赖（仅需 Command Line Tools）
+//  Objective-C + WebKit，玻璃层使用 SwiftUI 和 AppKit（仅需 Command Line Tools）
 //  - 无边框透明悬浮窗，常驻桌面（可跨 Space）
 //  - JS ←→ 原生 状态持久化 / 拖拽 / 尺寸切换 / 打开控制台
 
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 #import <CoreGraphics/CGWindowLevel.h>
+#import "WidgetGlass-Swift.h"
 
 static NSString *const kAppDirName = @"NiuMaWidget";
 /* 卡片四周留给阴影的透明边距，与 CSS --pad 一致。
@@ -33,20 +34,6 @@ static NSSize NMWCardSize(NMWCardKind kind) {
 // 与 CSS --r-card 对齐：small 24px，其余 28px（系统组件实测圆角）
 static CGFloat NMWCardRadius(NMWCardKind kind) {
     return (kind == NMWCardKindSmall) ? 24.0 : 28.0;
-}
-
-// 生成圆角遮罩，让 NSVisualEffectView 只在卡片范围内磨砂（不含阴影外扩的透明边）
-static NSImage *NMWRoundedMask(NSSize size, CGFloat radius, CGFloat inset) {
-    if (size.width <= inset * 2.0 + 4.0 || size.height <= inset * 2.0 + 4.0) return nil;
-    NSImage *img = [[NSImage alloc] initWithSize:size];
-    [img lockFocus];
-    [[NSColor clearColor] set];
-    NSRectFill(NSMakeRect(0, 0, size.width, size.height));
-    NSRect r = NSMakeRect(inset, inset, size.width - inset * 2.0, size.height - inset * 2.0);
-    [[NSColor blackColor] set];
-    [[NSBezierPath bezierPathWithRoundedRect:r xRadius:radius yRadius:radius] fill];
-    [img unlockFocus];
-    return img;
 }
 
 #pragma mark - 状态存储
@@ -108,8 +95,8 @@ static void NMWLog(NSString *fmt, ...) {
 @interface NMWController : NSObject <WKScriptMessageHandler>
 @property (nonatomic, strong) NSPanel *panel;
 @property (nonatomic, strong) WKWebView *web;
-@property (nonatomic, strong) NSVisualEffectView *glass;
-@property (nonatomic, copy) NSString *glassLevel;   // thin / standard / thick
+@property (nonatomic, strong) NMWBackdrop *backdrop;
+@property (nonatomic, readonly) NSView *glass;
 @property (nonatomic, strong) NSWindow *dashWindow;
 @property (nonatomic, strong) WKWebView *dashWeb;
 @property (nonatomic, assign) NMWCardKind kind;
@@ -130,7 +117,6 @@ static void NMWLog(NSString *fmt, ...) {
     if (self) {
         _kind = NMWCardKindMedium;
         NSDictionary *state = NMWLoadStateDict();
-        _glassLevel = [state[@"glass"] isKindOfClass:[NSString class]] ? state[@"glass"] : @"standard";
         NSDictionary *ui = [state[@"ui"] isKindOfClass:[NSDictionary class]] ? state[@"ui"] : nil;
         if ([ui[@"cardSize"] isKindOfClass:[NSString class]]) {
             NSString *raw = ui[@"cardSize"];
@@ -159,6 +145,7 @@ static void NMWLog(NSString *fmt, ...) {
             }
         }
         if (!restored) [self resetPosition];
+        [_backdrop configure:state];
         NMWLog(@"ready frame=%@", NSStringFromRect(_panel.frame));
     }
     return self;
@@ -170,8 +157,8 @@ static void NMWLog(NSString *fmt, ...) {
     [uc addScriptMessageHandler:self name:@"niuma"];
 
     NSString *inject = [NSString stringWithFormat:
-        @"window.__NIUMA_STATE__ = %@;\nwindow.__NIUMA_NATIVE__ = true;\n",
-        NMWLoadStateJSON()];
+        @"window.__NIUMA_STATE__ = %@;\nwindow.__NIUMA_NATIVE__ = true;\nwindow.__NMW_GLASS__ = %@;\n",
+        NMWLoadStateJSON(), [self appearanceJSON]];
     [uc addUserScript:[[WKUserScript alloc] initWithSource:inject
                                             injectionTime:WKUserScriptInjectionTimeAtDocumentStart
                                          forMainFrameOnly:YES]];
@@ -222,17 +209,13 @@ static void NMWLog(NSString *fmt, ...) {
     NSView *host = [[NSView alloc] initWithFrame:rect];
     host.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 
-    _glass = [[NSVisualEffectView alloc] initWithFrame:rect];
-    _glass.material = NSVisualEffectMaterialPopover;
-    _glass.blendingMode = NSVisualEffectBlendingModeBehindWindow;
-    _glass.state = NSVisualEffectStateActive;
-    _glass.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    [host addSubview:_glass];
+    __weak typeof(self) weakSelf = self;
+    _backdrop = [[NMWBackdrop alloc] initWithPanel:_panel inset:kPad publish:^(NSDictionary *info) {
+        [weakSelf publishAppearance];
+    }];
+    [host addSubview:_backdrop.view];
     [host addSubview:_web];
-
     _panel.contentView = host;
-    [self applyGlassAppearance];
-    [self updateGlassMask];
 
     NSURL *url = NMWAppResource(@"widget.html");
     if (url) {
@@ -262,12 +245,7 @@ static void NMWLog(NSString *fmt, ...) {
     f.origin = NSMakePoint(f.origin.x, topY - newSize.height);
     [_panel setFrame:f display:YES animate:animated];
     [self clampToScreen];
-    [self updateGlassMask];
-    if (animated) {
-        __weak typeof(self) weakSelf = self;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.34 * NSEC_PER_SEC)),
-                       dispatch_get_main_queue(), ^{ [weakSelf updateGlassMask]; });
-    }
+    [_backdrop setRadius:NMWCardRadius(_kind)];
 }
 
 - (void)clampToScreen {
@@ -283,35 +261,25 @@ static void NMWLog(NSString *fmt, ...) {
 
 #pragma mark 玻璃
 
-// 遮罩随尺寸/圆角重算，否则磨砂会溢出到阴影边距里
-- (void)updateGlassMask {
-    if (!_glass) return;
-    _glass.maskImage = NMWRoundedMask(_glass.bounds.size, NMWCardRadius(_kind), kPad);
-    _glass.needsDisplay = YES;
+- (NSView *)glass { return _backdrop.material; }
+
+// Keep the effective appearance out of state.json. A wallpaper change must not
+// overwrite the user's choice, refresh the income counter or restart a phrase.
+- (NSString *)appearanceJSON {
+    NSData *data = [NSJSONSerialization dataWithJSONObject:_backdrop.info ?: @{} options:0 error:nil];
+    return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"{}";
 }
 
-// 日/夜与浓度档共同决定磨砂层
-- (void)applyGlassAppearance {
-    if (!_glass) return;
-    _glass.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
-    _glass.material = NSVisualEffectMaterialPopover;
-
-    // 透明度的唯一闸门：alpha=1 时材质自身那层纱是实心的，桌面像素透不上来；
-    // 降下来窗口才真正带 alpha。三档浓度因此必须落在这里，光靠 CSS 奶膜改不动观感。
-    // 代价是低 alpha 会把「未模糊的桌面」一起放进来，锐利边缘会露出来 ——
-    // 这一层由 CSS 的 backdrop-filter 在合成结果上再糊一次兜住（见 widget.html .card）。
-    CGFloat a;
-    // thin 档已经压到很低：磨砂层只剩一层薄雾，壁纸颜色几乎原样透上来。
-    // 再低就会看到未模糊的桌面锐边，也不再像"玻璃"而像"半透明贴纸"。
-    // Popover 材质本身是「发白的纱」，alpha 越高越像一块灰白塑料片。
-    // 用户壁纸就是蓝紫，卡片要的是「纯透明只看得到壁纸」，所以把纱几乎全部撤掉：
-    // 颜色全部来自壁纸 + 那点极淡的顶光，材质只负责磨砂（模糊），不负责上色。
-    if ([_glassLevel isEqualToString:@"thin"])        a = 0.06;
-    else if ([_glassLevel isEqualToString:@"thick"])  a = 0.34;
-    else                                              a = 0.12;
-    _glass.alphaValue = a;
-
-    _glass.needsDisplay = YES;
+- (void)publishAppearance {
+    NSString *js = [NSString stringWithFormat:
+        @"window.__NMW_GLASS__ = %@; window.NMW?.setBackdrop?.(window.__NMW_GLASS__); window.NMWD?.setBackdrop?.(window.__NMW_GLASS__);",
+        [self appearanceJSON]];
+    // Opt-in local measurement, no screenshots or wallpaper paths.
+    if (getenv("NMW_MEASURE_STYLE")) {
+        js = [js stringByAppendingString:@"if(window.NMW)requestAnimationFrame(()=>requestAnimationFrame(()=>window.webkit.messageHandlers.niuma.postMessage({type:'stylePainted',tone:document.documentElement.dataset.textTone,hue:getComputedStyle(document.documentElement).getPropertyValue('--h')})));"];
+    }
+    [_web evaluateJavaScript:js completionHandler:nil];
+    [_dashWeb evaluateJavaScript:js completionHandler:nil];
 }
 
 - (void)setKind:(NMWCardKind)kind {
@@ -331,7 +299,7 @@ static void NMWLog(NSString *fmt, ...) {
 
 - (void)toggleVisible {
     if (_panel.isVisible) [_panel orderOut:nil];
-    else [_panel orderFrontRegardless];
+    else { [_panel orderFrontRegardless]; [_backdrop refresh]; }
 }
 
 #pragma mark 锁定层级
@@ -354,6 +322,7 @@ static void NMWLog(NSString *fmt, ...) {
 #pragma mark 拖拽
 
 - (void)startDrag {
+    [_backdrop drag:YES];
     _dragStartMouse = [NSEvent mouseLocation];
     _dragStartOrigin = _panel.frame.origin;
     [_dragTimer invalidate];
@@ -371,6 +340,11 @@ static void NMWLog(NSString *fmt, ...) {
     CGFloat ny = _dragStartOrigin.y + (m.y - _dragStartMouse.y);
 
     NSScreen *screen = _panel.screen ?: [NSScreen mainScreen];
+    // Choose the display under the pointer before clamping, so a narrow
+    // panel can cross the seam even when the old display still contains most of it.
+    for (NSScreen *candidate in NSScreen.screens) {
+        if (NSPointInRect(m, candidate.frame)) { screen = candidate; break; }
+    }
     NSRect vf = screen.visibleFrame;
     NSSize sz = _panel.frame.size;
     nx = MIN(MAX(nx, NSMinX(vf) - sz.width + 90.0), NSMaxX(vf) - 90.0);
@@ -381,6 +355,7 @@ static void NMWLog(NSString *fmt, ...) {
 - (void)endDrag {
     [_dragTimer invalidate];
     _dragTimer = nil;
+    [_backdrop drag:NO];
     [self persistUIFrame];
 }
 
@@ -452,6 +427,29 @@ static void NMWLog(NSString *fmt, ...) {
     if (!type) return;
 
     if (!message.frameInfo.isMainFrame) return;
+    if ([type isEqualToString:@"stylePainted"] && message.webView == _web && getenv("NMW_MEASURE_STYLE")) {
+        fprintf(stderr, "style %.3f %s %ld %s\n", NSDate.date.timeIntervalSince1970,
+                [body[@"tone"] isEqual:@"dark"] ? "black" : "white", (long)[body[@"hue"] integerValue],
+                [_backdrop.info[@"source"] UTF8String]);
+        return;
+    }
+    if ([type isEqualToString:@"appearanceReady"]) {
+        if (message.webView == _web || message.webView == _dashWeb) [self publishAppearance];
+        return;
+    }
+    if ([type isEqualToString:@"wallpaperMinute"]) {
+        if (message.webView == _web && (_panel.isVisible || _dashWindow.isVisible)) [_backdrop refresh];
+        return;
+    }
+    if ([type isEqualToString:@"requestWallpaperAccess"]) {
+        if (message.webView != _dashWeb || ![_backdrop.info[@"source"] isEqual:@"denied"]) return;
+        if (@available(macOS 14, *)) {
+            // Only this explicit user gesture can open the permission prompt.
+            if (!CGPreflightScreenCaptureAccess()) CGRequestScreenCaptureAccess();
+            [_backdrop refresh];
+        }
+        return;
+    }
     if ([type isEqualToString:@"saveConfig"] ||
         [type isEqualToString:@"adjustWater"] ||
         [type isEqualToString:@"setWaterDay"] ||
@@ -493,7 +491,8 @@ static void NMWLog(NSString *fmt, ...) {
             state[@"payHistory"] = history;
             NSArray *keys = @[@"hourly", @"payUnit", @"payInput", @"start", @"end",
                 @"lunchEnabled", @"lunchStart", @"lunchEnd", @"payday", @"offDays",
-                @"hue", @"currency", @"milkTea", @"rewardName", @"rewardUnit", @"glass", @"face",
+                @"hue", @"currency", @"milkTea", @"rewardName", @"rewardUnit", @"glass", @"face", @"textTone", @"themeHex",
+                @"glassHex", @"glassTransparency", @"sampleWallpaperLayer", @"followWallpaperHue",
                 @"waterGoal", @"cupMl", @"texts", @"quips", @"quipChoices", @"quipInterval", @"dayOverrides"];
             for (NSString *key in keys) {
                 if (data[key]) state[key] = data[key];
@@ -569,8 +568,7 @@ static void NMWLog(NSString *fmt, ...) {
                    completionHandler:nil];
 
         if ([type isEqualToString:@"saveConfig"]) {
-            self.glassLevel = [state[@"glass"] isKindOfClass:[NSString class]] ? state[@"glass"] : @"standard";
-            [self applyGlassAppearance];
+            [_backdrop configure:state];
         } else if ([type isEqualToString:@"setLocked"]) {
             [self applyLockLayer:[body[@"locked"] boolValue]];
         }
@@ -602,6 +600,8 @@ static void NMWLog(NSString *fmt, ...) {
             [self.dashWeb evaluateJavaScript:ok ? @"saveStatus('备份已导出')" : @"saveStatus('备份导出失败，请重试')" completionHandler:nil];
         }];
     } else if ([type isEqualToString:@"pullState"]) {
+        if (message.webView != _dashWeb) return;
+        if ([_backdrop.info[@"source"] isEqual:@"denied"]) [_backdrop refresh];
         // 控制台每次获得焦点都拉一次真实状态：它的内存副本是启动时的快照，
         // 不刷新的话，之后一保存就会把小组件上刚点的喝水杯数覆盖掉。
         NSDictionary *cur = NMWLoadStateDict();

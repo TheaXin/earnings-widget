@@ -8,3 +8,9 @@ build/
 niuma-widget-codex/
 PROGRESS.md
 CONTINUITY_TASKS.md
+
+# Local QA, release staging, recordings and installation backups
+.release/
+acceptance-story/
+desktop-film/
+install-backup-*/

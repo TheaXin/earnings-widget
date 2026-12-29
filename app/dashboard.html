@@ -26,14 +26,14 @@ html[data-theme="light"]{
   --ink: #30303a;
   --ink-2: #666674;
   --ink-3: #858592;
-  --accent: oklch(61% .105 var(--h));
-  --accent-2: oklch(76% .075 var(--h));
-  --accent-soft: oklch(96% .014 var(--h));
+  --accent: oklch(61% calc(.105 * var(--strength, .68)) var(--h));
+  --accent-2: oklch(76% calc(.075 * var(--strength, .68)) var(--h));
+  --accent-soft: oklch(96% calc(.014 * var(--strength, .68)) var(--h));
   /* 记录条里"未达标"的柱：同一色相但压暗一档，必须比达标的实心柱弱，
      浅色柱降低饱和度，避免抢过达标柱 */
-  --accent-dim: oklch(86% .040 var(--h));
-  --accent-ink: oklch(45% .090 var(--h));
-  --shadow: 0 10px 24px -14px oklch(33% .03 var(--h) / .30), 0 1px 2px oklch(33% .02 var(--h) / .04);
+  --accent-dim: oklch(86% calc(.040 * var(--strength, .68)) var(--h));
+  --accent-ink: oklch(45% calc(.090 * var(--strength, .68)) var(--h));
+  --shadow: 0 10px 24px -14px oklch(33% calc(.03 * var(--strength, .68)) var(--h) / .30), 0 1px 2px oklch(33% calc(.02 * var(--strength, .68)) var(--h) / .04);
 }
 *{box-sizing:border-box; margin:0; padding:0;}
 html,body{height:100%;}
@@ -67,7 +67,7 @@ body{
   font-family:var(--font-sans); font-size:12px; font-weight:500;
   padding:6px 14px; border-radius:99px; transition:all var(--dur-fast);
 }
-.seg button[aria-pressed="true"]{background:var(--card); color:var(--ink); box-shadow:0 1px 3px oklch(33% .02 var(--h) / .14);}
+.seg button[aria-pressed="true"]{background:var(--card); color:var(--ink); box-shadow:0 1px 3px oklch(33% calc(.02 * var(--strength, .68)) var(--h) / .14);}
 .seg.compact{padding:2px; background:var(--bg-2);}
 .seg.compact button{padding:4px 13px; font-size:11.5px; font-weight:600; min-width:44px;}
 
@@ -135,10 +135,10 @@ body{
 /* ---------- 色板 ---------- */
 .swatches{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
 .sw{
-  width:34px; height:34px; border-radius:12px; border:2px solid transparent;
+  width:30px; height:30px; border-radius:10px; border:2px solid transparent;
   background:var(--sw); cursor:pointer; padding:0; position:relative;
   transition:transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur-fast);
-  box-shadow:0 2px 6px oklch(33% .02 var(--h) / .16) inset, 0 1px 2px oklch(33% .02 var(--h) / .1);
+  box-shadow:0 2px 6px oklch(33% calc(.02 * var(--strength, .68)) var(--h) / .16) inset, 0 1px 2px oklch(33% calc(.02 * var(--strength, .68)) var(--h) / .1);
 }
 .sw:hover{transform:translateY(-2px) scale(1.05);}
 .sw[aria-pressed="true"]{border-color:var(--ink); box-shadow:0 0 0 3px var(--card) inset, 0 0 0 5px var(--accent-soft);}
@@ -147,7 +147,7 @@ body{
   color:#fff; font-size:14px; font-weight:700; text-shadow:0 1px 2px rgba(0,0,0,.3);
 }
 .sw.custom{
-  background:conic-gradient(from 210deg, #FF8FA3, #E8A400, #4FCBB0, #5B9DF9, #A78BFA, #FF8FA3);
+  background:conic-gradient(from 210deg, #D4A1AB, #C6A575, #83B3A4, #92ABC8, #ADA1CA, #D4A1AB);
   display:grid; place-items:center; overflow:hidden;
 }
 .sw.custom input{opacity:0; width:100%; height:100%; cursor:pointer;}
@@ -219,7 +219,7 @@ body{
 }
 .days button:hover{border-color:var(--ink-3);}
 .days button[aria-pressed="true"]{
-  background:oklch(94.5% .032 var(--h) / .92);
+  background:oklch(94.5% calc(.032 * var(--strength, .68)) var(--h) / .92);
   border-color:var(--accent-2); color:var(--accent-ink);
 }
 
@@ -228,7 +228,7 @@ body{
   border:0; cursor:pointer; font-family:var(--font-sans); font-weight:600; font-size:13px;
   padding:11px 22px; border-radius:13px; transition:all var(--dur-fast);
 }
-.btn.primary{background:var(--accent-ink); color:#fff; box-shadow:0 6px 16px -8px oklch(58% .15 var(--h) / .9);}
+.btn.primary{background:var(--accent-ink); color:#fff; box-shadow:0 6px 16px -8px oklch(58% calc(.15 * var(--strength, .68)) var(--h) / .9);}
 .btn.primary:hover{transform:translateY(-1px);}
 .btn.primary:active{transform:translateY(0) scale(.99);}
 .btn.ghost{background:transparent; color:var(--ink-2); border:1.5px solid var(--line);}
@@ -397,6 +397,29 @@ button:focus-visible{outline:2px solid var(--accent); outline-offset:3px;}
 #waterPanel .wcount b{font-size:40px;}
 #waterPanel .wlog-bars{height:68px;}
 #waterPanel .form{grid-template-columns:repeat(auto-fit,minmax(160px,1fr));}
+.previews[data-text-tone="dark"]{background:#e7e9ed;}
+.previews[data-text-tone="dark"] .pv-name{color:#30343c;background:#ffffffb3;}
+.previews[data-text-tone="dark"] .pv.on .pv-name{color:#17191d;border-color:#555b66;background:#fff;}
+#textToneSeg{max-width:100%;border-radius:14px;}
+#textToneSeg button{border-radius:11px;white-space:nowrap;}
+.backdrop-options{max-width:460px;margin-top:10px;}
+.backdrop-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;font-size:12px;color:var(--ink-2);}
+.backdrop-line + .backdrop-line{margin-top:12px;}
+#toneStatus{margin:8px 0;color:var(--ink-2);font-size:11.5px;line-height:1.6;}
+#toneStatus b{color:var(--accent-ink);font-weight:650;}
+#rotationRow{justify-content:space-between;gap:10px;flex-wrap:nowrap;}
+#rotationRow .toggle{flex:none;}
+#rotationNote,#transparencyNote{margin-top:4px;font-size:11px;}
+#allowRotation{border:0;background:transparent;font:inherit;font-weight:600;color:var(--accent-ink);cursor:pointer;}
+#glassHex{width:31px;height:27px;border:1px solid var(--edge);border-radius:8px;padding:2px;background:var(--card);cursor:pointer;}
+#glassHex::-webkit-color-swatch-wrapper{padding:0;}
+#glassHex::-webkit-color-swatch{border:0;border-radius:5px;}
+#glassValue{font-size:11.5px;font-variant-numeric:tabular-nums;}
+#glassTransparency{flex:1 1 100px;min-width:0;accent-color:var(--accent-ink);}
+#transparencyValue{min-width:36px;font-variant-numeric:tabular-nums;text-align:right;font-weight:600;color:var(--ink);}
+#glassDefaults{border:0;background:none;color:var(--accent-ink);font:inherit;cursor:pointer;}
+#transparencyRow{margin-top:13px;}
+@media(max-width:480px){#textToneSeg button{padding:7px 11px;}}
 </style>
 </head>
 <body>
@@ -461,20 +484,59 @@ button:focus-visible{outline:2px solid var(--accent); outline-offset:3px;}
     <div>
         <div class="p-title" style="margin-bottom:10px;">主题色</div>
         <div class="swatches">
-          <button class="sw" data-hue="255" data-hex="#5B9DF9" style="--sw:#5B9DF9" aria-pressed="true" title="雾蓝"></button>
-          <button class="sw" data-hue="8"   data-hex="#FF8FA3" style="--sw:#FF8FA3" aria-pressed="false" title="樱粉"></button>
-          <button class="sw" data-hue="168" data-hex="#4FCBB0" style="--sw:#4FCBB0" aria-pressed="false" title="薄荷"></button>
-          <button class="sw" data-hue="75"  data-hex="#E8A400" style="--sw:#E8A400" aria-pressed="false" title="柠檬"></button>
-          <button class="sw" data-hue="295" data-hex="#A78BFA" style="--sw:#A78BFA" aria-pressed="false" title="葡萄"></button>
-          <button class="sw" data-hue="38"  data-hex="#FF8A6B" style="--sw:#FF8A6B" aria-pressed="false" title="蜜桃"></button>
-          <button class="sw" data-hue="212" data-hex="#4FC3E8" style="--sw:#4FC3E8" aria-pressed="false" title="天青"></button>
+          <button class="sw" data-hue="255" data-hex="#92ABC8" style="--sw:#92ABC8" aria-pressed="true" title="雾蓝"></button>
+          <button class="sw" data-hue="8"   data-hex="#D4A1AB" style="--sw:#D4A1AB" aria-pressed="false" title="樱粉"></button>
+          <button class="sw" data-hue="168" data-hex="#83B3A4" style="--sw:#83B3A4" aria-pressed="false" title="薄荷"></button>
+          <button class="sw" data-hue="75"  data-hex="#C6A575" style="--sw:#C6A575" aria-pressed="false" title="柠檬"></button>
+          <button class="sw" data-hue="295" data-hex="#ADA1CA" style="--sw:#ADA1CA" aria-pressed="false" title="葡萄"></button>
+          <button class="sw" data-hue="38"  data-hex="#D6A28C" style="--sw:#D6A28C" aria-pressed="false" title="蜜桃"></button>
+          <button class="sw" data-hue="212" data-hex="#85AEBF" style="--sw:#85AEBF" aria-pressed="false" title="天青"></button>
           <label class="sw custom" title="自定义颜色">
-            <input type="color" id="customColor" value="#5B9DF9" aria-label="自定义主题色">
+            <input type="color" id="customColor" value="#92ABC8" aria-label="自定义主题色">
             <span>+</span>
           </label>
         </div>
         <div class="sw-note">
-          主题色会同步到小组件和控制台按钮。
+          点选色块可固定主题色，控制台和小组件同步更新。
+        </div>
+        <div id="wallpaperTheme" hidden>
+          <div class="backdrop-line" style="margin-top:12px">
+            <label for="followHue">智能取色 · 跟随壁纸</label>
+            <button type="button" class="toggle" id="followHue" role="switch" aria-checked="false"
+                    aria-label="智能取色 · 跟随壁纸" aria-describedby="hueHint"></button>
+            <span id="hueSample" aria-hidden="true" style="width:16px;height:16px;border-radius:50%;background:var(--accent)"></span>
+          </div>
+          <div class="sw-note" id="hueHint"></div>
+        </div>
+        <div class="p-sub">壁纸文字适配</div>
+        <div class="seg" id="textToneSeg" role="group" aria-label="壁纸文字适配" aria-describedby="toneStatus">
+          <button type="button" data-tone="auto" aria-pressed="true">自动适应桌面背景</button>
+          <button type="button" data-tone="dark" aria-pressed="false">黑字</button>
+          <button type="button" data-tone="light" aria-pressed="false">白字</button>
+        </div>
+        <div class="backdrop-options">
+          <div id="toneStatus" role="status"><b id="toneResult"></b><span id="toneSource"></span></div>
+          <div id="rotationOptions" hidden>
+            <div class="backdrop-line" id="rotationRow">
+              <label for="rotationSwitch">轮换壁纸取色</label>
+              <button type="button" class="toggle" id="rotationSwitch" role="switch" aria-checked="false"
+                      aria-label="轮换壁纸取色" aria-describedby="rotationNote"></button>
+            </div>
+            <div class="sw-note" id="rotationNote"><span id="rotationHelp"></span>
+              <button type="button" id="allowRotation" hidden>申请屏幕录制权限</button>
+            </div>
+          </div>
+          <div class="backdrop-line" id="manualFill" hidden>
+            <label for="glassHex">玻璃底色</label><input type="color" id="glassHex" value="#ffffff">
+            <output id="glassValue" for="glassHex"></output>
+            <button type="button" id="glassDefaults">恢复透明底色</button>
+          </div>
+          <div class="backdrop-line" id="transparencyRow">
+            <label for="glassTransparency">底色透明度</label>
+            <input type="range" min="0" max="100" step="1" id="glassTransparency" aria-describedby="transparencyNote">
+            <output id="transparencyValue" for="glassTransparency"></output>
+          </div>
+          <div class="sw-note" id="transparencyNote"></div>
         </div>
         <div class="p-sub">玻璃浓度</div>
         <div class="seg compact" id="glassSeg" role="group" aria-label="玻璃浓度">
@@ -760,6 +822,7 @@ const clampFace = value => {
 const DEFAULTS = {
   /* 薪资可以从时薪 / 日薪 / 月薪任选一个填，但换算到最后仍然只有一个 hourly：
      payUnit + payInput 只是"输入框里那串数字"，pay() 只认 hourly，不存在第二套口径 */
+  textTone:"auto", glassHex:"#ffffff", glassTransparency:100, sampleWallpaperLayer:false, followWallpaperHue:false,
   hourly:80, payUnit:"hour", payInput:80,
   start:"09:00", end:"18:00",
   lunchEnabled:true, lunchStart:"13:00", lunchEnd:"14:00",
@@ -778,6 +841,11 @@ function loadState(){
   if (!raw) { try { raw = JSON.parse(localStorage.getItem("niuma.state") || "null"); } catch(e){ raw = null; } }
   const s = Object.assign({}, DEFAULTS, (raw && typeof raw === "object") ? raw : {});
   /* 旧版存过 salary/workDays，这两个字段已废弃，读进来就丢掉 */
+  if (!["auto","light","dark"].includes(s.textTone)) s.textTone = "auto";
+  if (!/^#[0-9a-f]{6}$/i.test(s.glassHex)) s.glassHex = DEFAULTS.glassHex;
+  if (!Number.isFinite(s.glassTransparency)) s.glassTransparency = DEFAULTS.glassTransparency;
+  s.glassTransparency = Math.min(100, Math.max(0, s.glassTransparency));
+  s.sampleWallpaperLayer = s.sampleWallpaperLayer === true;
   delete s.salary;
   delete s.workDays;
   if (!(Number(s.hourly) > 0)) s.hourly = DEFAULTS.hourly;
@@ -945,8 +1013,8 @@ function hexToHue(hex){
   const l_ = Math.cbrt(0.4122214708*R + 0.5363325363*G + 0.0514459929*B);
   const m_ = Math.cbrt(0.2119034982*R + 0.6806995451*G + 0.1073969566*B);
   const s_ = Math.cbrt(0.0883024619*R + 0.2817188376*G + 0.6299787005*B);
-  const A = 1.9779984951*l_ - 4.2070602104*m_ + 2.2290924706*s_;
-  const Bb = 0.0259040371*l_ + 0.7827717662*m_ - 0.0287457814*s_;
+  const A = 1.9779984951*l_ - 2.4285922050*m_ + 0.4505937099*s_;
+  const Bb = 0.0259040371*l_ + 0.7827717662*m_ - 0.8086757660*s_;
   let h = Math.atan2(Bb, A) * 180 / Math.PI;
   if (h < 0) h += 360;
   return Math.round(h);
@@ -973,24 +1041,53 @@ function paintPay(){
   if (inp && document.activeElement !== inp) inp.value = payDisplayValue();
 }
 
+function paintThemePicker(){
+  const preset = [...document.querySelectorAll(".sw[data-hue]")].find(button => Number(button.dataset.hue) === Number(state.hue));
+  if (state.themeHex && /^#[0-9a-f]{6}$/i.test(state.themeHex)) $("customColor").value = state.themeHex;
+  else if (preset) $("customColor").value = preset.dataset.hex;
+}
+function followHue(){
+  return state.textTone === "auto" && state.followWallpaperHue === true;
+}
+function effectiveHue(){
+  return followHue() && Number.isFinite(backdropInfo.hue) ? backdropInfo.hue : state.hue ?? 255;
+}
+function themeStrength(){
+  return followHue() && Number.isFinite(backdropInfo.intensity) ? backdropInfo.intensity / 100 : 0.68;
+}
+function paintHue(){
+  const on = followHue();
+  document.documentElement.style.setProperty("--strength", String(themeStrength()));
+  $("wallpaperTheme").hidden = !native || state.textTone !== "auto";
+  $("followHue").setAttribute("aria-checked", String(on));
+  $("hueSample").hidden = !on;
+  $("hueHint").textContent = on && backdropInfo.intensity === 0 ? "壁纸接近黑白，使用中性灰。"
+    : !on ? "开启后，从小组件下方的壁纸提取主题色。"
+    : Number.isFinite(backdropInfo.hue) ? "已提取壁纸色彩，自动调低饱和度。"
+    : "暂时无法取色，沿用手动主题色。";
+  document.documentElement.style.setProperty("--h", String(effectiveHue()));
+  document.querySelectorAll(".sw[data-hue]").forEach(b => {
+    b.setAttribute("aria-pressed", String(!on && Number(b.dataset.hue) === Number(state.hue)));
+  });
+}
+$("followHue").addEventListener("click", () => {
+  state.followWallpaperHue = !state.followWallpaperHue;
+  updateBackdrop();
+});
 function applyHue(h, persist){
   state.hue = h;
-  document.documentElement.style.setProperty("--h", String(h));
-  document.querySelectorAll(".sw[data-hue]").forEach(b => {
-    b.setAttribute("aria-pressed", Number(b.dataset.hue) === h ? "true" : "false");
-  });
+  state.followWallpaperHue = false;
+  paintHue();
   if (persist) persistState();
 }
 
 function paintForm(){
+  paintTextTone(); paintThemePicker();
   FIELDS.forEach(k => { if ($(k)) $(k).value = state[k]; });
   paintPay(); paintFace();
   ["rewardName","rewardUnit"].forEach(k => { $(k).value = state[k]; });
   $("lunchToggle").setAttribute("aria-checked", state.lunchEnabled ? "true" : "false");
-  document.querySelectorAll(".sw[data-hue]").forEach(b => {
-    b.setAttribute("aria-pressed", Number(b.dataset.hue) === state.hue ? "true" : "false");
-  });
-  document.documentElement.style.setProperty("--h", String(state.hue ?? 255));
+
 }
 
 const localISO = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -1329,8 +1426,13 @@ function previewQuery(){
   p.set("hourly", String(state.hourly));
   p.set("offDays", JSON.stringify(state.offDays));
   p.set("lunch", $("lunchToggle").getAttribute("aria-checked") === "true" ? "1" : "0");
-  p.set("hue", String(state.hue));
+  p.set("hue", String(effectiveHue()));
+  p.set("strength", String(themeStrength()));
   p.set("glass", state.glass || "standard");
+  const style = backdropStyle();
+  p.set("textTone", style.tone);
+  p.set("adaptive", style.auto ? "1" : "0");
+  p.set("glassFill", style.hex + Math.round((100-style.transparency)*255/100).toString(16).padStart(2,"0"));
   /* 空串也要传：不然 iframe 里 localStorage 的旧表情会残留，预览跟"手绘"对不上 */
   p.set("face", state.face || "");
   // iframe 透出控制台的同一张仿桌面背景。
@@ -1442,24 +1544,105 @@ $("lunchToggle").addEventListener("click", () => {
 
 document.querySelectorAll(".sw[data-hue]").forEach(btn => {
   btn.addEventListener("click", () => {
+    state.themeHex = btn.dataset.hex;
     applyHue(Number(btn.dataset.hue), true);
     $("customColor").value = btn.dataset.hex;
     paintPreviews();
-    flashSaved();
   });
 });
 
 $("customColor").addEventListener("input", e => {
+  state.themeHex = e.target.value;
   const h = hexToHue(e.target.value);
   applyHue(h, false);
   document.querySelectorAll(".sw[data-hue]").forEach(b => b.setAttribute("aria-pressed", "false"));
   paintPreviews();
 });
-$("customColor").addEventListener("change", () => { persistState(); flashSaved(); });
+$("customColor").addEventListener("change", () => { persistState(); });
 
 /* ============================================================
    玻璃浓度
    ============================================================ */
+// Detection results are transient. Never write them back as a manual preference.
+let backdropInfo = window.__NMW_GLASS__ || {};
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+function backdropStyle(){
+  const auto = state.textTone === "auto";
+  const detected = backdropInfo.tone;
+  const tone = auto ? detected || (systemDark.matches ? "light" : "dark") : state.textTone;
+  const reduced = !!backdropInfo.reduced;
+  const transparency = reduced ? 0 : Math.min(auto ? 88 : 100, state.glassTransparency);
+  const hex = auto || reduced
+    ? (tone === "light" ? "#171a20" : "#ffffff") : state.glassHex;
+  return {auto, tone, hex, transparency, reduced};
+}
+function paintTextTone(){
+  paintHue();
+  const {auto, tone, transparency, reduced} = backdropStyle();
+  const source = backdropInfo.source, rotating = state.sampleWallpaperLayer;
+  document.querySelectorAll("#textToneSeg button").forEach(button => {
+    button.setAttribute("aria-pressed", String(button.dataset.tone === state.textTone));
+  });
+  document.querySelector(".previews").dataset.textTone = tone;
+  $("toneResult").textContent = auto ? (tone === "light" ? "深色玻璃 · 白字" : "浅色玻璃 · 黑字")
+                                    : (tone === "light" ? "固定白字" : "固定黑字");
+  const note = {file:"按小组件所在区域调整", layer:"按当前壁纸图层调整", detecting:"正在识别壁纸",
+                denied:"未获授权，跟随系统外观", unsupported:"当前系统不支持取色，跟随系统外观",
+                unavailable:"未识别到壁纸图层，跟随系统外观", system:"无法读取壁纸，跟随系统外观"};
+  $("toneSource").textContent = "　" + (auto ? (native ? note[source] || "正在识别壁纸" : "浏览器预览跟随系统外观")
+                                              : "可自定义玻璃底色");
+  $("manualFill").hidden = auto || reduced;
+  $("rotationOptions").hidden = !auto || !native;
+  $("rotationSwitch").setAttribute("aria-checked", String(rotating));
+  $("allowRotation").hidden = !rotating || source !== "denied";
+  $("rotationHelp").textContent = source === "unsupported" ? "轮换壁纸取色需要 macOS 14 或更高版本。"
+      : rotating ? "仅取样系统壁纸图层，不保存图片。授权后如未生效，请重启小组件。"
+                 : "使用动态或轮换壁纸时可开启，需要屏幕录制权限。";
+  $("glassHex").value = state.glassHex;
+  $("glassValue").textContent = state.glassHex.toUpperCase();
+  $("glassDefaults").disabled = reduced;
+  $("glassTransparency").max = auto ? 88 : 100;
+  $("glassTransparency").value = transparency;
+  $("glassTransparency").disabled = reduced;
+  $("transparencyValue").textContent = transparency + "%";
+  $("transparencyNote").textContent = reduced ? "系统已开启「降低透明度」，原设置已保留。"
+    : auto ? "自动模式至少保留 12% 的底色，便于看清文字。"
+    : transparency === 100 ? "当前底色全透明，向左拖动即可看到颜色。" : "向左加深底色，向右透出更多壁纸。";
+}
+function updateBackdrop(save = true){
+  paintTextTone(); paintPreviews();
+  if (save) persistState();
+}
+document.querySelectorAll("#textToneSeg button").forEach(button => {
+  button.addEventListener("click", () => {
+    if (state.textTone === button.dataset.tone) return;
+    state.textTone = button.dataset.tone;
+    updateBackdrop();
+  });
+});
+$("rotationSwitch").addEventListener("click", () => {
+  state.sampleWallpaperLayer = !state.sampleWallpaperLayer;
+  updateBackdrop();
+});
+$("allowRotation").addEventListener("click", e => {
+  if (e.isTrusted && state.textTone === "auto" && state.sampleWallpaperLayer) post("requestWallpaperAccess");
+});
+for (const id of ["glassHex","glassTransparency"]){
+  const input = $(id);
+  input.addEventListener("input", () => {
+    state[id] = id === "glassHex" ? input.value : input.valueAsNumber;
+    updateBackdrop(false);
+  });
+  input.addEventListener("change", () => {
+    state[id] = id === "glassHex" ? input.value : input.valueAsNumber;
+    updateBackdrop();
+  });
+}
+$("glassDefaults").addEventListener("click", () => {
+  state.glassHex = DEFAULTS.glassHex; state.glassTransparency = DEFAULTS.glassTransparency;
+  updateBackdrop();
+});
+systemDark.addEventListener("change", () => { if (!native && state.textTone === "auto") updateBackdrop(false); });
 function paintGlass(){
   const cur = state.glass || "standard";
   document.querySelectorAll("#glassSeg button").forEach(b => {
@@ -1614,6 +1797,10 @@ $("payInput").addEventListener("change", () => {
 /* 原生在窗口获得焦点时推来真实状态：只同步"两边都会改"的喝水杯数，
    其余表单项以控制台里正在编辑的值为准，避免把用户没保存的输入冲掉 */
 window.NMWD = {
+  setBackdrop(info){
+    backdropInfo = info;
+    updateBackdrop(false);
+  },
   saveResult(request, ok){
     if (request && request !== saveRequest) return;
     $("waterDayStatus").textContent = ok ? "" : "保存失败，请重试";
@@ -1644,6 +1831,7 @@ paintStats();
 paintSize();
 paintGlass();
 paintPreviews();
+post("appearanceReady");
 setInterval(paintStats, 1000);
 </script>
 </body>
